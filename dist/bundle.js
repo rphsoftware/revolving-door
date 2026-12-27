@@ -1108,6 +1108,7 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
         buffering: false,
         sampleRate: 4.8e4,
         looping: false,
+        loopSample: 0,
         streamingDied: false
     };
 
@@ -1126,6 +1127,7 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
     let barCtxColorEmpty = null;
     let barCtxColorLoaded = null;
     let barCtxColorFilled = null;
+    let barCtxColorLoopMark = null;
     let volumeCtxColorEmpty = null;
     let volumeCtxColorFilled = null;
 
@@ -1274,11 +1276,13 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
         barCtxColorEmpty     = window.getComputedStyle(document.body).getPropertyValue('--revdoor-bar-colour-blank-playback');
         barCtxColorLoaded    = window.getComputedStyle(document.body).getPropertyValue('--revdoor-bar-colour-buffered-playback');
         barCtxColorFilled    = window.getComputedStyle(document.body).getPropertyValue('--revdoor-bar-colour-filled-playback');
+        barCtxColorLoopMark  = window.getComputedStyle(document.body).getPropertyValue('--revdoor-bar-colour-loopmark-playback');
         volumeCtxColorEmpty  = window.getComputedStyle(document.body).getPropertyValue('--revdoor-bar-colour-blank-volume');
         volumeCtxColorFilled = window.getComputedStyle(document.body).getPropertyValue('--revdoor-bar-colour-filled-volume');
         if(barCtxColorEmpty == null     || barCtxColorEmpty == "")     barCtxColorEmpty = "#222";
         if(barCtxColorLoaded == null    || barCtxColorLoaded == "")    barCtxColorLoaded = "#666";
         if(barCtxColorFilled == null    || barCtxColorFilled == "")    barCtxColorFilled = "hsl(200, 85%, 55%)";
+        if(barCtxColorLoopMark == null  || barCtxColorLoopMark == "")  barCtxColorLoopMark = "hsl(30, 85%, 55%)";
         if(volumeCtxColorEmpty == null  || volumeCtxColorEmpty == "")  volumeCtxColorEmpty = "#444";
         if(volumeCtxColorFilled == null || volumeCtxColorFilled == "") volumeCtxColorFilled = "hsl(200, 85%, 55%)";
 
@@ -1301,6 +1305,7 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
         document.querySelector("#pl-loop-box").addEventListener("input", function() {
             state.looping = document.querySelector("#pl-loop-box").checked;
             api.setLoop(state.looping);
+            module.exports.guiUpdate();
         });
 
         guiElement.addEventListener("drag", function(e) { e.preventDefault(); });
@@ -1363,8 +1368,10 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
             if (overrides.position !== null) {
                 pos = Math.ceil(((overrides.position / state.samples) * 254));
             }
+            
             let loaded = Math.ceil(((state.loaded / state.samples) * 254));
-            if ((pos !== lastPosition) || (loaded !== lastLoaded)) {
+            
+            if ((pos !== lastPosition) || (loaded !== lastLoaded) || (state.looping !== lastLooping)) {
                 barCtx.fillStyle = barCtxColorEmpty;
                 barCtx.fillRect(0, 0, 254, 16);
 
@@ -1373,6 +1380,13 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
 
                 barCtx.fillStyle = barCtxColorFilled;
                 barCtx.fillRect(0, 0, Math.min(254, pos), 16);
+                
+                if(state.looping === true) {
+                    let lpoint = Math.max( 0, (Math.min(254, Math.ceil(((state.loopSample / state.samples) * 254))) - 3) );
+                    
+                    barCtx.fillStyle = barCtxColorLoopMark;
+                    barCtx.fillRect(lpoint, 0, 3, 16);
+                }
 
                 lastPosition = pos;
                 lastLoaded = loaded;
@@ -1883,7 +1897,7 @@ style="stroke:#fff;stroke-width:5;stroke-linejoin:round;fill:#fff;"
             await waitUntilEnoughBufferedSamples(); // In streaming sometimes the start is slightly crunchy, this should fix it.
         }
 
-        gui.updateState({ready: true, samples: brstm.metadata.totalSamples});
+        gui.updateState({ready: true, samples: brstm.metadata.totalSamples, loopSample: brstm.metadata.loopStartSample});
         gui.updateState({sampleRate: brstm.metadata.sampleRate});
         playAudioRunning = false;
         // Set the audio loop callback (called by the browser every time the internal buffer expires)

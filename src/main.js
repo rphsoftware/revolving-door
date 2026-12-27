@@ -301,7 +301,7 @@ async function startPlaying(url) { // Entry point to the
         await waitUntilEnoughBufferedSamples(); // In streaming sometimes the start is slightly crunchy, this should fix it.
     }
 
-    gui.updateState({ready: true, samples: brstm.metadata.totalSamples});
+    gui.updateState({ready: true, samples: brstm.metadata.totalSamples, loopSample: brstm.metadata.loopStartSample});
     gui.updateState({sampleRate: brstm.metadata.sampleRate});
     playAudioRunning = false;
     // Set the audio loop callback (called by the browser every time the internal buffer expires)
